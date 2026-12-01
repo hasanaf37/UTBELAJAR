@@ -420,10 +420,13 @@
                   <span>Tandai Ragu</span>
                 </button>
 
-                <div style="display: flex; gap: 0.75rem;">
+                <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
                   <button id="btn-next-question" class="btn btn-secondary btn-sm">
                     <span>Berikutnya</span>
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
+                  </button>
+                  <button id="btn-exit-quiz" class="btn btn-danger btn-sm">
+                    <span>Keluar</span>
                   </button>
                   <button id="btn-finish-quiz" class="btn btn-primary btn-sm">
                     <span>Kumpulkan</span>
@@ -533,6 +536,20 @@
       <div class="modal-footer">
         <button id="btn-cancel-submit" class="btn btn-secondary btn-sm">Periksa Lagi</button>
         <button id="btn-proceed-submit" class="btn btn-primary btn-sm">Ya, Kumpulkan Sekarang</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Konfirmasi Keluar Latihan -->
+  <div id="modal-confirm-exit" class="modal-backdrop">
+    <div class="modal-dialog">
+      <h3 class="modal-title">Keluar dari Pengerjaan?</h3>
+      <p class="modal-body">
+        Progres pengerjaan soal saat ini tidak akan dinilai dan Anda akan kembali ke halaman Paket Soal. Yakin ingin keluar?
+      </p>
+      <div class="modal-footer">
+        <button id="btn-cancel-exit" class="btn btn-secondary btn-sm">Lanjut Mengerjakan</button>
+        <button id="btn-proceed-exit" class="btn btn-danger btn-sm">Ya, Keluar</button>
       </div>
     </div>
   </div>

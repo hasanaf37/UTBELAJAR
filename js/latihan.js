@@ -1721,6 +1721,9 @@
     totalDurationSeconds = remainingSeconds;
 
     updateStepperUI(4);
+    if (!window.history.state?.quizActive) {
+      window.history.pushState({ quizActive: true }, "");
+    }
     const titleEl = document.getElementById("quiz-set-title");
     if (titleEl) titleEl.textContent = `${setObj.title} (${questions.length} Butir Soal)`;
 
@@ -1864,14 +1867,63 @@
       await submitQuizAttempt();
     });
 
+    document.getElementById("btn-exit-quiz")?.addEventListener("click", () => {
+      window.openModal("modal-confirm-exit");
+    });
+
+    document.getElementById("btn-cancel-exit")?.addEventListener("click", () => {
+      window.closeModal("modal-confirm-exit");
+    });
+
+    document.getElementById("btn-proceed-exit")?.addEventListener("click", async () => {
+      window.closeModal("modal-confirm-exit");
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+      }
+      currentQuestions = [];
+      currentQuestionIndex = 0;
+      userAnswers = {};
+      flaggedQuestions.clear();
+      remainingSeconds = 0;
+      totalDurationSeconds = 0;
+
+      updateStepperUI(3);
+      if (selectedCourse) {
+        await loadQuestionSets(selectedCourse);
+      }
+    });
+
+    window.addEventListener("popstate", () => {
+      if (currentStep === 4) {
+        window.history.pushState({ quizActive: true }, "");
+        window.showToast("Selama pengerjaan berlangsung, gunakan tombol Keluar atau Kumpulkan.", "info");
+      }
+    });
+
     document.getElementById("crumb-back-prodi")?.addEventListener("click", () => updateStepperUI(1));
     document.getElementById("crumb-back-course")?.addEventListener("click", () => updateStepperUI(2));
 
-    // Handler navigasi tahapan: HANYA BISA LANGSUNG KE KIRI, JIKA KE KANAN MUNCULKAN POPUP
+    // Handler navigasi tahapan: HANYA BISA LANGSUNG KE KIRI (KECUALI SAAT PENGERJAAN)
     document.querySelectorAll(".latihan-stepper .step-item").forEach((item) => {
       item.addEventListener("click", async () => {
         const targetStep = Number(item.dataset.step);
         if (!targetStep || targetStep === currentStep) return;
+
+        // Saat pengerjaan (Tahap 4) sudah dimulai, tidak bisa kembali lewat stepper
+        if (currentStep === 4) {
+          window.showToast(
+            "Pengerjaan sedang berlangsung. Gunakan tombol Keluar untuk kembali ke Paket Soal atau Kumpulkan untuk penilaian.",
+            "info"
+          );
+          return;
+        }
+
+        // Dari Tahap 5 (Hasil), tidak bisa masuk kembali ke Tahap 4 tanpa Kerjakan Ulang
+        if (currentStep === 5 && targetStep === 4) {
+          window.showToast("Gunakan tombol Kerjakan Ulang untuk mengulang latihan.", "info");
+          return;
+        }
 
         // 1. HANYA BISA LANGSUNG KE KIRI (KEMBALI KE TAHAP SEBELUMNYA)
         if (targetStep < currentStep) {
@@ -1885,8 +1937,6 @@
           } else if (targetStep === 3) {
             updateStepperUI(3);
             if (selectedCourse) await loadQuestionSets(selectedCourse);
-          } else if (targetStep === 4) {
-            updateStepperUI(4);
           }
           return;
         }
@@ -1898,8 +1948,6 @@
           window.showToast("Pilih mata kuliah dahulu", "info");
         } else if (currentStep === 3) {
           window.showToast("Pilih paket soal dahulu", "info");
-        } else if (currentStep === 4) {
-          window.showToast("Selesaikan pengerjaan soal dahulu", "info");
         }
       });
     });
