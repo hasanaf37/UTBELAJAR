@@ -190,6 +190,18 @@
       });
     }
 
+    // Pastikan 3 paket soal MKWI4203 (Kewirausahaan di Era Digital) selalu terdaftar
+    if (Array.isArray(window.MKWI4203_PACKAGES) && window.MKWI4203_PACKAGES.length > 0) {
+      window.MKWI4203_PACKAGES.forEach((pkg) => {
+        const idx = list.findIndex((item) => item.id === pkg.id);
+        if (idx === -1) {
+          list.push(pkg);
+        } else {
+          list[idx] = { ...list[idx], ...pkg };
+        }
+      });
+    }
+
     list.sort((a, b) => {
       const orderDiff = getSetSortOrder(a) - getSetSortOrder(b);
       if (orderDiff !== 0) return orderDiff;
@@ -238,6 +250,15 @@
       });
       list = Array.from(existingMap.values());
     }
+
+    // Merge seluruh 140 butir soal MKWI4203 (Kewirausahaan di Era Digital) jika ada
+    if (Array.isArray(window.MKWI4203_QUESTIONS) && window.MKWI4203_QUESTIONS.length > 0) {
+      const existingMap = new Map(list.map((q) => [q.id, q]));
+      window.MKWI4203_QUESTIONS.forEach((q) => {
+        existingMap.set(q.id, q);
+      });
+      list = Array.from(existingMap.values());
+    }
     localStorage.setItem("utb_catalog_questions", JSON.stringify(list));
     return list;
   }
@@ -273,6 +294,14 @@
         ? window.MSIM4310_QUESTIONS
         : getCatalogQuestions();
       return msimPool.filter((q) => q.question_set_id === setObj.id);
+    }
+
+    // 2. Khusus MKWI4203 (Kewirausahaan di Era Digital)
+    if (id.startsWith("set-mkwi4203-") || courseId === "3aff7694-8801-4a6c-8216-f63620b815e1") {
+      const mkwiPool = (Array.isArray(window.MKWI4203_QUESTIONS) && window.MKWI4203_QUESTIONS.length > 0)
+        ? window.MKWI4203_QUESTIONS
+        : getCatalogQuestions();
+      return mkwiPool.filter((q) => q.question_set_id === setObj.id);
     }
 
     // 2. Khusus STSI4207 / MSIM4207 (Sistem Informasi Manajemen)
@@ -1438,6 +1467,18 @@
         sets = officialMsimSets;
       } else if (sets.length === 0) {
         sets = officialMsimSets;
+      }
+    }
+
+    const isMKWI4203 = course.code === "MKWI4203" ||
+      (course.name && course.name.toLowerCase().includes("kewirausahaan di era digital"));
+
+    if (isMKWI4203) {
+      const officialMkwiSets = allSets.filter((s) => s.id.startsWith("set-mkwi4203-") || s.course_id === "3aff7694-8801-4a6c-8216-f63620b815e1");
+      if (officialMkwiSets.length >= 3) {
+        sets = officialMkwiSets;
+      } else if (sets.length === 0) {
+        sets = officialMkwiSets;
       }
     }
 
