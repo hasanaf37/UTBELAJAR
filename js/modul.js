@@ -538,11 +538,12 @@
       if (clearBtn) clearBtn.style.display = "none";
     }
 
-    // Ambil data mata kuliah & modul terupdate dari Supabase
+    // Ambil data mata kuliah, modul, & cover modul terupdate dari Supabase
     try {
       await Promise.all([
         typeof window.dbGetCatalogCourses === "function" ? window.dbGetCatalogCourses() : Promise.resolve(),
         typeof window.dbGetCatalogModuls === "function" ? window.dbGetCatalogModuls() : Promise.resolve(),
+        typeof window.dbGetModulCovers === "function" ? window.dbGetModulCovers() : Promise.resolve(),
       ]);
     } catch (_) {}
 
@@ -582,9 +583,17 @@
       grid.innerHTML = filtered
         .map((c) => {
           const mCount = moduls.filter((m) => m.course_id === c.id).length;
+          const coverUrl = typeof window.getCourseCoverUrl === "function" ? window.getCourseCoverUrl(c) : "";
           return `
             <div class="selection-card" data-course-id="${c.id}">
               <div>
+                ${
+                  coverUrl
+                    ? `<div class="course-cover-thumb">
+                         <img src="${window.escapeHtml(coverUrl)}" alt="Cover ${window.escapeHtml(c.code)}" loading="lazy" onerror="this.parentElement.style.display='none'" />
+                       </div>`
+                    : ""
+                }
                 <div class="selection-card-header">
                   <div class="selection-icon">
                     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>

@@ -1407,7 +1407,10 @@
     let allCourses = [];
     if (typeof window.dbGetCatalogCourses === "function") {
       try {
-        const cloudCourses = await window.dbGetCatalogCourses();
+        const [cloudCourses] = await Promise.all([
+          window.dbGetCatalogCourses(),
+          typeof window.dbGetModulCovers === "function" ? window.dbGetModulCovers() : Promise.resolve(),
+        ]);
         allCourses = Array.isArray(cloudCourses) ? sortByNameAZ(cloudCourses) : getCatalogCourses();
       } catch (_) {
         allCourses = getCatalogCourses();
@@ -1449,10 +1452,18 @@
 
       const isAdmin = typeof window.isAdminUser === "function" && window.isAdminUser(currentUser);
       grid.innerHTML = filtered
-        .map(
-          (c) => `
+        .map((c) => {
+          const coverUrl = typeof window.getCourseCoverUrl === "function" ? window.getCourseCoverUrl(c) : "";
+          return `
         <div class="selection-card" data-course-id="${c.id}">
           <div>
+            ${
+              coverUrl
+                ? `<div class="course-cover-thumb">
+                     <img src="${window.escapeHtml(coverUrl)}" alt="Cover ${window.escapeHtml(c.code)}" loading="lazy" onerror="this.parentElement.style.display='none'" />
+                   </div>`
+                : ""
+            }
             <div class="selection-card-header">
               <div class="selection-icon">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
@@ -1477,8 +1488,8 @@
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
           </div>
         </div>
-      `
-        )
+      `;
+        })
         .join("");
 
       grid.querySelectorAll(".btn-edit-course-nav").forEach((btn) => {

@@ -1714,6 +1714,177 @@
     return localCfg;
   };
 
+  // ==============================================================================
+  // SINKRONISASI COVER MODUL (TABEL `modul_covers` + FALLBACK LOKAL)
+  // ==============================================================================
+  const DEFAULT_MODUL_COVERS = [
+    {
+      id: "cov-embs4207",
+      course_code: "EMBS4207",
+      title: "Perilaku Organisasi",
+      author: "Achmad Sobirin",
+      image_url: "assets/images/covers/embs4207-perilaku-organisasi.jpg",
+    },
+    {
+      id: "cov-stsi4206",
+      course_code: "STSI4206",
+      title: "Proses Bisnis",
+      author: "Dina Fitria Murad",
+      image_url: "assets/images/covers/stsi4206-proses-bisnis.jpg",
+    },
+    {
+      id: "cov-msim4310",
+      course_code: "MSIM4310",
+      title: "Analisis dan Visualisasi Data",
+      author: "Dewi Juliah Ratnaningsih & R. Bagus Fajriya Hakim",
+      image_url: "assets/images/covers/msim4310-analisis-dan-visualisasi-data.jpg",
+    },
+    {
+      id: "cov-msim4207",
+      course_code: "MSIM4207",
+      title: "Sistem Informasi Manajemen",
+      author: "Universitas Terbuka",
+      image_url: "assets/images/covers/msim4207-sistem-informasi-manajemen.jpg",
+    },
+    {
+      id: "cov-msim4309",
+      course_code: "MSIM4309",
+      title: "Pemrograman Berbasis Web",
+      author: "Lutfi Gani Al Achmad",
+      image_url: "assets/images/covers/msim4309-pemrograman-berbasis-web.jpg",
+    },
+    {
+      id: "cov-mkwi4203",
+      course_code: "MKWI4203",
+      title: "Kewirausahaan di Era Digital",
+      author: "Hetty Karunia Tunjungsari & Ginta Ginting",
+      image_url: "assets/images/covers/mkwi4203-kewirausahaan-di-era-digital.jpg",
+    },
+  ];
+
+  function mergeCoverLists(remoteRows = []) {
+    const byCode = new Map();
+    DEFAULT_MODUL_COVERS.forEach((c) => {
+      byCode.set(c.course_code.toUpperCase(), { ...c });
+    });
+    if (Array.isArray(remoteRows)) {
+      remoteRows.forEach((r) => {
+        if (!r || !r.course_code) return;
+        const key = String(r.course_code).trim().toUpperCase();
+        const prev = byCode.get(key) || {};
+        byCode.set(key, {
+          ...prev,
+          ...r,
+          course_code: key,
+          image_url: r.image_url || prev.image_url || "",
+        });
+      });
+    }
+    return Array.from(byCode.values());
+  }
+
+  window.dbGetModulCovers = async function () {
+    let localCovers = [];
+    try {
+      const parsed = JSON.parse(localStorage.getItem("utb_modul_covers") || "[]");
+      if (Array.isArray(parsed)) localCovers = parsed;
+    } catch (_) {}
+
+    let merged = mergeCoverLists(localCovers);
+
+    if (window.supabaseClient && window.isSupabaseConfigured()) {
+      try {
+        const { data, error } = await window.supabaseClient
+          .from("modul_covers")
+          .select("*")
+          .order("course_code", { ascending: true });
+
+        if (!error && Array.isArray(data)) {
+          merged = mergeCoverLists(data);
+          localStorage.setItem("utb_modul_covers", JSON.stringify(merged));
+          return merged;
+        }
+      } catch (err) {
+        console.warn("Gagal mengambil modul_covers dari Supabase:", err.message);
+      }
+    }
+
+    localStorage.setItem("utb_modul_covers", JSON.stringify(merged));
+    return merged;
+  };
+
+  window.dbSaveModulCover = async function (coverPayload) {
+    if (!coverPayload || !coverPayload.course_code || !coverPayload.image_url) return null;
+    const normCode = String(coverPayload.course_code).trim().toUpperCase();
+    const record = {
+      id: coverPayload.id || `cov-${normCode.toLowerCase()}`,
+      course_id: coverPayload.course_id || null,
+      course_code: normCode,
+      title: coverPayload.title || normCode,
+      author: coverPayload.author || "",
+      image_url: coverPayload.image_url,
+      storage_path: coverPayload.storage_path || null,
+      updated_at: new Date().toISOString(),
+    };
+
+    if (window.supabaseClient && window.isSupabaseConfigured()) {
+      try {
+        const { data, error } = await window.supabaseClient
+          .from("modul_covers")
+          .upsert(record, { onConflict: "course_code" })
+          .select()
+          .single();
+        if (!error && data) {
+          await window.dbGetModulCovers();
+          return data;
+        }
+      } catch (err) {
+        console.warn("Gagal menyimpan modul_covers ke Supabase:", err.message);
+      }
+    }
+
+    let localCovers = [];
+    try {
+      localCovers = JSON.parse(localStorage.getItem("utb_modul_covers") || "[]");
+    } catch (_) {}
+    const merged = mergeCoverLists([...(Array.isArray(localCovers) ? localCovers : []), record]);
+    localStorage.setItem("utb_modul_covers", JSON.stringify(merged));
+    return record;
+  };
+
+  window.getCourseCoverUrl = function (courseOrCode) {
+    if (!courseOrCode) return "";
+    const rawCode =
+      typeof courseOrCode === "string"
+        ? courseOrCode.trim().toUpperCase()
+        : String(courseOrCode.code || "").trim().toUpperCase();
+    const courseId = typeof courseOrCode === "object" && courseOrCode ? courseOrCode.id : null;
+    const courseName = typeof courseOrCode === "object" && courseOrCode && courseOrCode.name
+      ? String(courseOrCode.name).toLowerCase()
+      : "";
+
+    // Normalisasi alias kode lama/baru: STSI4207 <-> MSIM4207 (Sistem Informasi Manajemen)
+    const aliasCode = rawCode === "STSI4207" ? "MSIM4207" : rawCode === "MSIM4207" ? "STSI4207" : "";
+
+    let cached = [];
+    try {
+      const parsed = JSON.parse(localStorage.getItem("utb_modul_covers") || "[]");
+      if (Array.isArray(parsed)) cached = parsed;
+    } catch (_) {}
+
+    const list = mergeCoverLists(cached);
+    const match = list.find(
+      (item) =>
+        (courseId && item.course_id && item.course_id === courseId) ||
+        (rawCode && item.course_code && item.course_code.toUpperCase() === rawCode) ||
+        (aliasCode && item.course_code && item.course_code.toUpperCase() === aliasCode) ||
+        (courseName.includes("sistem informasi manajemen") &&
+          item.course_code &&
+          (item.course_code.toUpperCase() === "MSIM4207" || item.course_code.toUpperCase() === "STSI4207"))
+    );
+    return match?.image_url || "";
+  };
+
   // Sinkronisasi otomatis di latar belakang: jika Admin membuka halaman mana pun dan sudah punya setting AI lokal, pastikan Cloud langsung terisi
   setTimeout(() => {
     try {
