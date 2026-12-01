@@ -202,6 +202,42 @@
       });
     }
 
+    // Pastikan 3 paket soal MSIM4309 (Pemrograman Berbasis Web) selalu terdaftar
+    if (Array.isArray(window.MSIM4309_PACKAGES) && window.MSIM4309_PACKAGES.length > 0) {
+      window.MSIM4309_PACKAGES.forEach((pkg) => {
+        const idx = list.findIndex((item) => item.id === pkg.id);
+        if (idx === -1) {
+          list.push(pkg);
+        } else {
+          list[idx] = { ...list[idx], ...pkg };
+        }
+      });
+    }
+
+    // Pastikan 3 paket soal EMBS4207 (Perilaku Organisasi) selalu terdaftar
+    if (Array.isArray(window.EMBS4207_PACKAGES) && window.EMBS4207_PACKAGES.length > 0) {
+      window.EMBS4207_PACKAGES.forEach((pkg) => {
+        const idx = list.findIndex((item) => item.id === pkg.id);
+        if (idx === -1) {
+          list.push(pkg);
+        } else {
+          list[idx] = { ...list[idx], ...pkg };
+        }
+      });
+    }
+
+    // Pastikan 2 paket soal STSI4206 (Proses Bisnis) selalu terdaftar
+    if (Array.isArray(window.STSI4206_PACKAGES) && window.STSI4206_PACKAGES.length > 0) {
+      window.STSI4206_PACKAGES.forEach((pkg) => {
+        const idx = list.findIndex((item) => item.id === pkg.id);
+        if (idx === -1) {
+          list.push(pkg);
+        } else {
+          list[idx] = { ...list[idx], ...pkg };
+        }
+      });
+    }
+
     list.sort((a, b) => {
       const orderDiff = getSetSortOrder(a) - getSetSortOrder(b);
       if (orderDiff !== 0) return orderDiff;
@@ -259,6 +295,33 @@
       });
       list = Array.from(existingMap.values());
     }
+
+    // Merge seluruh 190 butir soal MSIM4309 (Pemrograman Berbasis Web) jika ada
+    if (Array.isArray(window.MSIM4309_QUESTIONS) && window.MSIM4309_QUESTIONS.length > 0) {
+      const existingMap = new Map(list.map((q) => [q.id, q]));
+      window.MSIM4309_QUESTIONS.forEach((q) => {
+        existingMap.set(q.id, q);
+      });
+      list = Array.from(existingMap.values());
+    }
+
+    // Merge seluruh 86 butir soal EMBS4207 (Perilaku Organisasi) jika ada
+    if (Array.isArray(window.EMBS4207_QUESTIONS) && window.EMBS4207_QUESTIONS.length > 0) {
+      const existingMap = new Map(list.map((q) => [q.id, q]));
+      window.EMBS4207_QUESTIONS.forEach((q) => {
+        existingMap.set(q.id, q);
+      });
+      list = Array.from(existingMap.values());
+    }
+
+    // Merge seluruh 120 butir soal STSI4206 (Proses Bisnis) jika ada
+    if (Array.isArray(window.STSI4206_QUESTIONS) && window.STSI4206_QUESTIONS.length > 0) {
+      const existingMap = new Map(list.map((q) => [q.id, q]));
+      window.STSI4206_QUESTIONS.forEach((q) => {
+        existingMap.set(q.id, q);
+      });
+      list = Array.from(existingMap.values());
+    }
     localStorage.setItem("utb_catalog_questions", JSON.stringify(list));
     return list;
   }
@@ -302,6 +365,30 @@
         ? window.MKWI4203_QUESTIONS
         : getCatalogQuestions();
       return mkwiPool.filter((q) => q.question_set_id === setObj.id);
+    }
+
+    // 3. Khusus MSIM4309 (Pemrograman Berbasis Web)
+    if (id.startsWith("set-msim4309-") || courseId === "293baa14-9906-44b0-af19-ad66a31a79af") {
+      const msim4309Pool = (Array.isArray(window.MSIM4309_QUESTIONS) && window.MSIM4309_QUESTIONS.length > 0)
+        ? window.MSIM4309_QUESTIONS
+        : getCatalogQuestions();
+      return msim4309Pool.filter((q) => q.question_set_id === setObj.id);
+    }
+
+    // 4. Khusus EMBS4207 (Perilaku Organisasi)
+    if (id.startsWith("set-embs4207-") || courseId === "d0fa0e7c-ac07-4dff-8e52-e8e15cf740b4") {
+      const embsPool = (Array.isArray(window.EMBS4207_QUESTIONS) && window.EMBS4207_QUESTIONS.length > 0)
+        ? window.EMBS4207_QUESTIONS
+        : getCatalogQuestions();
+      return embsPool.filter((q) => q.question_set_id === setObj.id);
+    }
+
+    // 5. Khusus STSI4206 (Proses Bisnis)
+    if (id.startsWith("set-stsi4206-") || courseId === "3de26977-f17a-4517-9448-5022acd3e452") {
+      const stsi4206Pool = (Array.isArray(window.STSI4206_QUESTIONS) && window.STSI4206_QUESTIONS.length > 0)
+        ? window.STSI4206_QUESTIONS
+        : getCatalogQuestions();
+      return stsi4206Pool.filter((q) => q.question_set_id === setObj.id);
     }
 
     // 2. Khusus STSI4207 / MSIM4207 (Sistem Informasi Manajemen)
@@ -1479,6 +1566,42 @@
         sets = officialMkwiSets;
       } else if (sets.length === 0) {
         sets = officialMkwiSets;
+      }
+    }
+
+    const isMSIM4309 = course.code === "MSIM4309" ||
+      (course.name && course.name.toLowerCase().includes("pemrograman berbasis web"));
+
+    if (isMSIM4309) {
+      const officialMsim4309Sets = allSets.filter((s) => s.id.startsWith("set-msim4309-") || s.course_id === "293baa14-9906-44b0-af19-ad66a31a79af");
+      if (officialMsim4309Sets.length >= 3) {
+        sets = officialMsim4309Sets;
+      } else if (sets.length === 0) {
+        sets = officialMsim4309Sets;
+      }
+    }
+
+    const isEMBS4207 = course.code === "EMBS4207" ||
+      (course.name && course.name.toLowerCase().includes("perilaku organisasi"));
+
+    if (isEMBS4207) {
+      const officialEmbsSets = allSets.filter((s) => s.id.startsWith("set-embs4207-") || s.course_id === "d0fa0e7c-ac07-4dff-8e52-e8e15cf740b4");
+      if (officialEmbsSets.length >= 3) {
+        sets = officialEmbsSets;
+      } else if (sets.length === 0) {
+        sets = officialEmbsSets;
+      }
+    }
+
+    const isSTSI4206 = course.code === "STSI4206" ||
+      (course.name && course.name.toLowerCase().includes("proses bisnis"));
+
+    if (isSTSI4206) {
+      const officialStsi4206Sets = allSets.filter((s) => s.id.startsWith("set-stsi4206-") || s.course_id === "3de26977-f17a-4517-9448-5022acd3e452");
+      if (officialStsi4206Sets.length >= 2) {
+        sets = officialStsi4206Sets;
+      } else if (sets.length === 0) {
+        sets = officialStsi4206Sets;
       }
     }
 
