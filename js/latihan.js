@@ -1678,6 +1678,15 @@
     });
   }
 
+  function shuffleQuestions(list) {
+    const arr = Array.isArray(list) ? [...list] : [];
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  }
+
   async function startQuiz(setObj) {
     let questions = getQuestionsForSet(setObj);
 
@@ -1702,7 +1711,7 @@
       return;
     }
 
-    currentQuestions = questions;
+    currentQuestions = shuffleQuestions(questions);
     currentQuestionIndex = 0;
     userAnswers = {};
     flaggedQuestions.clear();
