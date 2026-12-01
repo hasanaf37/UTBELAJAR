@@ -178,6 +178,18 @@
       }
     });
 
+    // Pastikan 2 paket soal MSIM4310 (Analisis dan Visualisasi Data) selalu terdaftar
+    if (Array.isArray(window.MSIM4310_PACKAGES) && window.MSIM4310_PACKAGES.length > 0) {
+      window.MSIM4310_PACKAGES.forEach((pkg) => {
+        const idx = list.findIndex((item) => item.id === pkg.id);
+        if (idx === -1) {
+          list.push(pkg);
+        } else {
+          list[idx] = { ...list[idx], ...pkg };
+        }
+      });
+    }
+
     list.sort((a, b) => {
       const orderDiff = getSetSortOrder(a) - getSetSortOrder(b);
       if (orderDiff !== 0) return orderDiff;
@@ -217,6 +229,15 @@
       });
       list = Array.from(existingMap.values());
     }
+
+    // Merge seluruh 114 butir soal MSIM4310 (Analisis dan Visualisasi Data) jika ada
+    if (Array.isArray(window.MSIM4310_QUESTIONS) && window.MSIM4310_QUESTIONS.length > 0) {
+      const existingMap = new Map(list.map((q) => [q.id, q]));
+      window.MSIM4310_QUESTIONS.forEach((q) => {
+        existingMap.set(q.id, q);
+      });
+      list = Array.from(existingMap.values());
+    }
     localStorage.setItem("utb_catalog_questions", JSON.stringify(list));
     return list;
   }
@@ -244,28 +265,37 @@
     if (!setObj) return [];
     const id = (setObj.id || "").toLowerCase();
     const title = (setObj.title || "").toLowerCase();
+    const courseId = (setObj.course_id || "").toLowerCase();
 
-    const isM13 = id === "set-stsi4207-m1-3" || id.includes("m1-3") || id.includes("m1_3") ||
-                  title.includes("modul 1 - 3") || title.includes("modul 1-3") || title.includes("modul 1 s.d. 3") || title.includes("modul 1 s/d 3");
+    // 1. Khusus MSIM4310 (Analisis dan Visualisasi Data)
+    if (id.startsWith("set-msim4310-") || courseId === "7640fef6-917b-41b4-a7bf-dd1bf9a8d482") {
+      const msimPool = (Array.isArray(window.MSIM4310_QUESTIONS) && window.MSIM4310_QUESTIONS.length > 0)
+        ? window.MSIM4310_QUESTIONS
+        : getCatalogQuestions();
+      return msimPool.filter((q) => q.question_set_id === setObj.id);
+    }
 
-    const isM46 = id === "set-stsi4207-m4-6" || id.includes("m4-6") || id.includes("m4_6") ||
-                  title.includes("modul 4 - 6") || title.includes("modul 4-6") || title.includes("modul 4 s.d. 6") || title.includes("modul 4 s/d 6");
+    // 2. Khusus STSI4207 / MSIM4207 (Sistem Informasi Manajemen)
+    const isSTSI = id.startsWith("set-stsi4207-") ||
+                   courseId === "c-msim4207-01" ||
+                   courseId === "7f1654e3-d00f-4afa-b4db-249144849a65" ||
+                   courseId === "e7a2070f-ea4f-45d7-b056-9bced6731450";
 
-    const isM79 = id === "set-stsi4207-m7-9" || id.includes("m7-9") || id.includes("m7_9") ||
-                  title.includes("modul 7 - 9") || title.includes("modul 7-9") || title.includes("modul 7 s.d. 9") || title.includes("modul 7 s/d 9");
-
-    const pool = (Array.isArray(window.STSI4207_QUESTIONS) && window.STSI4207_QUESTIONS.length > 0)
+    const pool = (isSTSI && Array.isArray(window.STSI4207_QUESTIONS) && window.STSI4207_QUESTIONS.length > 0)
       ? window.STSI4207_QUESTIONS
       : getCatalogQuestions();
 
-    if (isM13) {
-      return pool.filter((q) => q.question_set_id === "set-stsi4207-m1-3" || /-m[1-3]-/.test(q.id));
-    }
-    if (isM46) {
-      return pool.filter((q) => q.question_set_id === "set-stsi4207-m4-6" || /-m[4-6]-/.test(q.id));
-    }
-    if (isM79) {
-      return pool.filter((q) => q.question_set_id === "set-stsi4207-m7-9" || /-m[7-9]-/.test(q.id));
+    if (isSTSI) {
+      const isM13 = id === "set-stsi4207-m1-3" || id.includes("m1-3") || id.includes("m1_3") ||
+                    title.includes("modul 1 - 3") || title.includes("modul 1-3") || title.includes("modul 1 s.d. 3") || title.includes("modul 1 s/d 3");
+      const isM46 = id === "set-stsi4207-m4-6" || id.includes("m4-6") || id.includes("m4_6") ||
+                    title.includes("modul 4 - 6") || title.includes("modul 4-6") || title.includes("modul 4 s.d. 6") || title.includes("modul 4 s/d 6");
+      const isM79 = id === "set-stsi4207-m7-9" || id.includes("m7-9") || id.includes("m7_9") ||
+                    title.includes("modul 7 - 9") || title.includes("modul 7-9") || title.includes("modul 7 s.d. 9") || title.includes("modul 7 s/d 9");
+
+      if (isM13) return pool.filter((q) => q.question_set_id === "set-stsi4207-m1-3" || /-m[1-3]-/.test(q.id));
+      if (isM46) return pool.filter((q) => q.question_set_id === "set-stsi4207-m4-6" || /-m[4-6]-/.test(q.id));
+      if (isM79) return pool.filter((q) => q.question_set_id === "set-stsi4207-m7-9" || /-m[7-9]-/.test(q.id));
     }
 
     return pool.filter((q) => q.question_set_id === setObj.id);
@@ -1392,6 +1422,18 @@
         sets = officialSets;
       } else if (sets.length === 0) {
         sets = officialSets;
+      }
+    }
+
+    const isMSIM4310 = course.code === "MSIM4310" ||
+      (course.name && course.name.toLowerCase().includes("analisis dan visualisasi data"));
+
+    if (isMSIM4310) {
+      const officialMsimSets = allSets.filter((s) => s.id.startsWith("set-msim4310-") || s.course_id === "7640fef6-917b-41b4-a7bf-dd1bf9a8d482");
+      if (officialMsimSets.length >= 2) {
+        sets = officialMsimSets;
+      } else if (sets.length === 0) {
+        sets = officialMsimSets;
       }
     }
 
