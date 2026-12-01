@@ -114,16 +114,25 @@
   let remainingSeconds = 0;
   let totalDurationSeconds = 0;
 
+  function sortByNameAZ(list) {
+    return [...list].sort((a, b) => {
+      const nameDiff = (a?.name || "").localeCompare(b?.name || "", "id", { sensitivity: "base", numeric: true });
+      if (nameDiff !== 0) return nameDiff;
+      return (a?.code || "").localeCompare(b?.code || "", "id", { sensitivity: "base", numeric: true });
+    });
+  }
+
   function getCatalogProdis() {
     const raw = localStorage.getItem("utb_catalog_prodis");
     if (raw !== null) {
       try {
         const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) return parsed;
+        if (Array.isArray(parsed)) return sortByNameAZ(parsed);
       } catch (_) {}
     }
-    localStorage.setItem("utb_catalog_prodis", JSON.stringify(SEED_PRODIS));
-    return [...SEED_PRODIS];
+    const sorted = sortByNameAZ(SEED_PRODIS);
+    localStorage.setItem("utb_catalog_prodis", JSON.stringify(sorted));
+    return sorted;
   }
 
   function getCatalogCourses() {
@@ -131,11 +140,12 @@
     if (raw !== null) {
       try {
         const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) return parsed;
+        if (Array.isArray(parsed)) return sortByNameAZ(parsed);
       } catch (_) {}
     }
-    localStorage.setItem("utb_catalog_courses", JSON.stringify(SEED_COURSES));
-    return [...SEED_COURSES];
+    const sorted = sortByNameAZ(SEED_COURSES);
+    localStorage.setItem("utb_catalog_courses", JSON.stringify(sorted));
+    return sorted;
   }
 
   function getCatalogSets() {
@@ -168,7 +178,11 @@
       }
     });
 
-    list.sort((a, b) => getSetSortOrder(a) - getSetSortOrder(b));
+    list.sort((a, b) => {
+      const orderDiff = getSetSortOrder(a) - getSetSortOrder(b);
+      if (orderDiff !== 0) return orderDiff;
+      return (a.title || "").localeCompare(b.title || "", "id", { sensitivity: "base", numeric: true });
+    });
     localStorage.setItem("utb_catalog_sets", JSON.stringify(list));
     return list;
   }
@@ -1084,6 +1098,37 @@
     document.getElementById("step-result-container")?.style.setProperty("display", step === 5 ? "block" : "none");
   }
 
+  function bindCatalogSearch(formId, inputId, clearBtnId, onSearch) {
+    const form = document.getElementById(formId);
+    const input = document.getElementById(inputId);
+    const clearBtn = document.getElementById(clearBtnId);
+    if (!input || input.dataset.searchBound === "1") return;
+    input.dataset.searchBound = "1";
+
+    const syncClear = () => {
+      if (clearBtn) clearBtn.style.display = input.value.trim() ? "inline-flex" : "none";
+    };
+
+    input.addEventListener("input", () => {
+      syncClear();
+      onSearch(input.value);
+    });
+
+    form?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      syncClear();
+      onSearch(input.value);
+    });
+
+    clearBtn?.addEventListener("click", () => {
+      input.value = "";
+      syncClear();
+      onSearch("");
+      input.focus();
+    });
+  }
+
+  let cachedLatihanProdis = [];
   async function loadStudyPrograms() {
     const grid = document.getElementById("prodi-grid");
     if (!grid) return;
@@ -1092,75 +1137,104 @@
     if (typeof window.dbGetCatalogProdis === "function") {
       try {
         const cloudProdis = await window.dbGetCatalogProdis();
-        if (Array.isArray(cloudProdis)) prodis = cloudProdis;
+        if (Array.isArray(cloudProdis)) prodis = sortByNameAZ(cloudProdis);
       } catch (_) {
         prodis = getCatalogProdis();
       }
     } else {
       prodis = getCatalogProdis();
     }
+    cachedLatihanProdis = prodis;
 
-    if (prodis.length === 0) {
-      grid.innerHTML = `
-        <div class="card" style="grid-column: 1 / -1; text-align: center; padding: 3rem;">
-          <p style="color: var(--text-secondary);">Belum ada program studi yang tersedia.</p>
-        </div>
-      `;
-      return;
-    }
-
-    const isAdmin = typeof window.isAdminUser === "function" && window.isAdminUser(currentUser);
-    grid.innerHTML = prodis
-      .map(
-        (p) => `
-      <div class="selection-card" data-prodi-id="${p.id}">
-        <div>
-          <div class="selection-card-header">
-            <div class="selection-icon">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
-            </div>
-            <div style="display: flex; align-items: center; gap: 0.45rem;">
-              <span class="badge badge-primary">${window.escapeHtml(p.code)}</span>
-              ${
-                isAdmin
-                  ? `<button type="button" class="btn btn-secondary btn-sm btn-edit-prodi-nav" data-prodi-id="${p.id}" title="Edit Program Studi" style="padding: 0.2rem 0.55rem; font-size: 0.75rem; border-radius: 6px; display: inline-flex; align-items: center; gap: 0.25rem; font-weight: 600;">
-                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-                      Edit
-                    </button>`
-                  : ""
-              }
-            </div>
+    const drawProdis = (queryText = "") => {
+      const list = cachedLatihanProdis;
+      if (list.length === 0) {
+        grid.innerHTML = `
+          <div class="card" style="grid-column: 1 / -1; text-align: center; padding: 3rem;">
+            <p style="color: var(--text-secondary);">Belum ada program studi yang tersedia.</p>
           </div>
-          <h3 class="selection-title">${window.escapeHtml(p.name)}</h3>
-          <p class="selection-desc">${window.escapeHtml(p.description || "Program studi digital.")}</p>
-        </div>
-        <div class="selection-meta">
-          <span>Klik untuk pilih mata kuliah</span>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
-        </div>
-      </div>
-    `
-      )
-      .join("");
+        `;
+        return;
+      }
 
-    grid.querySelectorAll(".btn-edit-prodi-nav").forEach((btn) => {
-      btn.addEventListener("click", (e) => {
-        e.stopPropagation();
-        openEditProdiModal(btn.dataset.prodiId);
-      });
-    });
+      const q = (queryText || "").trim().toLowerCase();
+      const filtered = q
+        ? list.filter((p) =>
+            (p.name || "").toLowerCase().includes(q) ||
+            (p.code || "").toLowerCase().includes(q) ||
+            (p.description || "").toLowerCase().includes(q)
+          )
+        : list;
 
-    grid.querySelectorAll(".selection-card").forEach((card) => {
-      card.addEventListener("click", () => {
-        const pObj = prodis.find((item) => item.id === card.dataset.prodiId);
-        if (pObj) {
-          selectedProdi = pObj;
-          loadCoursesForProdi(selectedProdi);
-        }
+      if (filtered.length === 0) {
+        grid.innerHTML = `
+          <div class="card" style="grid-column: 1 / -1; text-align: center; padding: 2.5rem;">
+            <p style="color: var(--text-secondary);">Tidak ada program studi yang cocok dengan pencarian "<strong>${window.escapeHtml(queryText)}</strong>".</p>
+          </div>
+        `;
+        return;
+      }
+
+      const isAdmin = typeof window.isAdminUser === "function" && window.isAdminUser(currentUser);
+      grid.innerHTML = filtered
+        .map(
+          (p) => `
+        <div class="selection-card" data-prodi-id="${p.id}">
+          <div>
+            <div class="selection-card-header">
+              <div class="selection-icon">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+              </div>
+              <div style="display: flex; align-items: center; gap: 0.45rem;">
+                <span class="badge badge-primary">${window.escapeHtml(p.code)}</span>
+                ${
+                  isAdmin
+                    ? `<button type="button" class="btn btn-secondary btn-sm btn-edit-prodi-nav" data-prodi-id="${p.id}" title="Edit Program Studi" style="padding: 0.2rem 0.55rem; font-size: 0.75rem; border-radius: 6px; display: inline-flex; align-items: center; gap: 0.25rem; font-weight: 600;">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                        Edit
+                      </button>`
+                    : ""
+                }
+              </div>
+            </div>
+            <h3 class="selection-title">${window.escapeHtml(p.name)}</h3>
+            <p class="selection-desc">${window.escapeHtml(p.description || "Program studi digital.")}</p>
+          </div>
+          <div class="selection-meta">
+            <span>Klik untuk pilih mata kuliah</span>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
+          </div>
+        </div>
+      `
+        )
+        .join("");
+
+      grid.querySelectorAll(".btn-edit-prodi-nav").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          openEditProdiModal(btn.dataset.prodiId);
+        });
       });
+
+      grid.querySelectorAll(".selection-card").forEach((card) => {
+        card.addEventListener("click", () => {
+          const pObj = list.find((item) => item.id === card.dataset.prodiId);
+          if (pObj) {
+            selectedProdi = pObj;
+            loadCoursesForProdi(selectedProdi);
+          }
+        });
+      });
+    };
+
+    const searchInput = document.getElementById("search-latihan-prodi");
+    bindCatalogSearch("form-search-latihan-prodi", "search-latihan-prodi", "btn-clear-latihan-prodi", (val) => {
+      drawProdis(val);
     });
+    drawProdis(searchInput ? searchInput.value : "");
   }
 
+  let cachedLatihanCourses = [];
   async function loadCoursesForProdi(prodi) {
     updateStepperUI(2);
     const titleEl = document.getElementById("course-step-title");
@@ -1173,11 +1247,18 @@
     const grid = document.getElementById("course-grid");
     if (!grid) return;
 
+    const searchInput = document.getElementById("search-latihan-course");
+    const clearBtn = document.getElementById("btn-clear-latihan-course");
+    if (searchInput) {
+      searchInput.value = "";
+      if (clearBtn) clearBtn.style.display = "none";
+    }
+
     let allCourses = [];
     if (typeof window.dbGetCatalogCourses === "function") {
       try {
         const cloudCourses = await window.dbGetCatalogCourses();
-        allCourses = Array.isArray(cloudCourses) ? cloudCourses : getCatalogCourses();
+        allCourses = Array.isArray(cloudCourses) ? sortByNameAZ(cloudCourses) : getCatalogCourses();
       } catch (_) {
         allCourses = getCatalogCourses();
       }
@@ -1185,67 +1266,93 @@
       allCourses = getCatalogCourses();
     }
 
-    const courses = allCourses.filter((c) => c.study_program_id === prodi.id);
+    cachedLatihanCourses = allCourses.filter((c) => c.study_program_id === prodi.id);
 
-    if (courses.length === 0) {
-      grid.innerHTML = `
-        <div class="card" style="grid-column: 1 / -1; text-align: center; padding: 3rem;">
-          <p style="color: var(--text-secondary); margin-bottom: 0.5rem;">Belum ada mata kuliah yang terdaftar untuk program studi ini.</p>
-        </div>
-      `;
-      return;
-    }
-
-    const isAdmin = typeof window.isAdminUser === "function" && window.isAdminUser(currentUser);
-    grid.innerHTML = courses
-      .map(
-        (c) => `
-      <div class="selection-card" data-course-id="${c.id}">
-        <div>
-          <div class="selection-card-header">
-            <div class="selection-icon">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
-            </div>
-            <div style="display: flex; align-items: center; gap: 0.45rem;">
-              <span class="badge badge-primary">${window.escapeHtml(c.code)}</span>
-              ${
-                isAdmin
-                  ? `<button type="button" class="btn btn-secondary btn-sm btn-edit-course-nav" data-course-id="${c.id}" title="Edit Mata Kuliah" style="padding: 0.2rem 0.55rem; font-size: 0.75rem; border-radius: 6px; display: inline-flex; align-items: center; gap: 0.25rem; font-weight: 600;">
-                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-                      Edit
-                    </button>`
-                  : ""
-              }
-            </div>
+    const drawCourses = (queryText = "") => {
+      const courses = cachedLatihanCourses;
+      if (courses.length === 0) {
+        grid.innerHTML = `
+          <div class="card" style="grid-column: 1 / -1; text-align: center; padding: 3rem;">
+            <p style="color: var(--text-secondary); margin-bottom: 0.5rem;">Belum ada mata kuliah yang terdaftar untuk program studi ini.</p>
           </div>
-          <h3 class="selection-title">${window.escapeHtml(c.name)}</h3>
-          <p class="selection-desc">${window.escapeHtml(c.description || "Mata kuliah program sarjana.")}</p>
-        </div>
-        <div class="selection-meta">
-          <span>Pilih Paket Latihan</span>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
-        </div>
-      </div>
-    `
-      )
-      .join("");
+        `;
+        return;
+      }
 
-    grid.querySelectorAll(".btn-edit-course-nav").forEach((btn) => {
-      btn.addEventListener("click", (e) => {
-        e.stopPropagation();
-        openEditCourseModal(btn.dataset.courseId);
-      });
-    });
+      const q = (queryText || "").trim().toLowerCase();
+      const filtered = q
+        ? courses.filter((c) =>
+            (c.name || "").toLowerCase().includes(q) ||
+            (c.code || "").toLowerCase().includes(q) ||
+            (c.description || "").toLowerCase().includes(q)
+          )
+        : courses;
 
-    grid.querySelectorAll(".selection-card").forEach((card) => {
-      card.addEventListener("click", () => {
-        const cObj = courses.find((item) => item.id === card.dataset.courseId);
-        if (cObj) {
-          selectedCourse = cObj;
-          loadQuestionSets(selectedCourse);
-        }
+      if (filtered.length === 0) {
+        grid.innerHTML = `
+          <div class="card" style="grid-column: 1 / -1; text-align: center; padding: 2.5rem;">
+            <p style="color: var(--text-secondary);">Tidak ada mata kuliah yang cocok dengan pencarian "<strong>${window.escapeHtml(queryText)}</strong>".</p>
+          </div>
+        `;
+        return;
+      }
+
+      const isAdmin = typeof window.isAdminUser === "function" && window.isAdminUser(currentUser);
+      grid.innerHTML = filtered
+        .map(
+          (c) => `
+        <div class="selection-card" data-course-id="${c.id}">
+          <div>
+            <div class="selection-card-header">
+              <div class="selection-icon">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+              </div>
+              <div style="display: flex; align-items: center; gap: 0.45rem;">
+                <span class="badge badge-primary">${window.escapeHtml(c.code)}</span>
+                ${
+                  isAdmin
+                    ? `<button type="button" class="btn btn-secondary btn-sm btn-edit-course-nav" data-course-id="${c.id}" title="Edit Mata Kuliah" style="padding: 0.2rem 0.55rem; font-size: 0.75rem; border-radius: 6px; display: inline-flex; align-items: center; gap: 0.25rem; font-weight: 600;">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                        Edit
+                      </button>`
+                    : ""
+                }
+              </div>
+            </div>
+            <h3 class="selection-title">${window.escapeHtml(c.name)}</h3>
+            <p class="selection-desc">${window.escapeHtml(c.description || "Mata kuliah program sarjana.")}</p>
+          </div>
+          <div class="selection-meta">
+            <span>Pilih Paket Latihan</span>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
+          </div>
+        </div>
+      `
+        )
+        .join("");
+
+      grid.querySelectorAll(".btn-edit-course-nav").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          openEditCourseModal(btn.dataset.courseId);
+        });
       });
+
+      grid.querySelectorAll(".selection-card").forEach((card) => {
+        card.addEventListener("click", () => {
+          const cObj = courses.find((item) => item.id === card.dataset.courseId);
+          if (cObj) {
+            selectedCourse = cObj;
+            loadQuestionSets(selectedCourse);
+          }
+        });
+      });
+    };
+
+    bindCatalogSearch("form-search-latihan-course", "search-latihan-course", "btn-clear-latihan-course", (val) => {
+      drawCourses(val);
     });
+    drawCourses("");
   }
 
   async function loadQuestionSets(course) {
@@ -1304,7 +1411,11 @@
     // 1. Modul 1 - 3 di paling atas
     // 2. Modul 4 - 6 di bawahnya
     // 3. Modul 7 - 9 di paling bawah
-    sets.sort((a, b) => getSetSortOrder(a) - getSetSortOrder(b));
+    sets.sort((a, b) => {
+      const orderDiff = getSetSortOrder(a) - getSetSortOrder(b);
+      if (orderDiff !== 0) return orderDiff;
+      return (a.title || "").localeCompare(b.title || "", "id", { sensitivity: "base", numeric: true });
+    });
 
     const isAdmin = typeof window.isAdminUser === "function" && window.isAdminUser(currentUser);
     listEl.innerHTML = sets

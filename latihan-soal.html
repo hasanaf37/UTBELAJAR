@@ -312,7 +312,7 @@
 
         <!-- TAHAP 1: PILIH PROGRAM STUDI -->
         <div id="step-prodi-container">
-          <div style="margin-bottom: 1.5rem;">
+          <div style="margin-bottom: 1.25rem;">
             <h2 style="font-size: 1.5rem; font-weight: 800; color: var(--primary-navy); margin-bottom: 0.35rem;">
               Pilih Program Studi
             </h2>
@@ -320,12 +320,25 @@
               Temukan paket latihan soal yang sesuai dengan peminatan dan fokus belajarmu.
             </p>
           </div>
+          <form id="form-search-latihan-prodi" class="catalog-search-bar" role="search">
+            <div class="catalog-search-input-wrap">
+              <span class="catalog-search-icon" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              </span>
+              <input type="text" id="search-latihan-prodi" class="catalog-search-input" placeholder="Cari program studi (nama atau kode)..." autocomplete="off">
+              <button type="button" id="btn-clear-latihan-prodi" class="catalog-search-clear" title="Hapus pencarian" aria-label="Hapus pencarian">✕</button>
+            </div>
+            <button type="submit" id="btn-search-latihan-prodi" class="btn btn-primary btn-sm catalog-search-btn">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <span>Cari</span>
+            </button>
+          </form>
           <div id="prodi-grid" class="selection-grid"></div>
         </div>
 
         <!-- TAHAP 2: PILIH MATA KULIAH -->
         <div id="step-course-container" style="display: none;">
-          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem;">
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.25rem; flex-wrap: wrap; gap: 1rem;">
             <div>
               <button id="crumb-back-prodi" class="btn btn-secondary btn-sm" style="margin-bottom: 0.5rem;">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg>
@@ -336,6 +349,19 @@
               </h2>
             </div>
           </div>
+          <form id="form-search-latihan-course" class="catalog-search-bar" role="search">
+            <div class="catalog-search-input-wrap">
+              <span class="catalog-search-icon" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              </span>
+              <input type="text" id="search-latihan-course" class="catalog-search-input" placeholder="Cari mata kuliah (nama atau kode MK)..." autocomplete="off">
+              <button type="button" id="btn-clear-latihan-course" class="catalog-search-clear" title="Hapus pencarian" aria-label="Hapus pencarian">✕</button>
+            </div>
+            <button type="submit" id="btn-search-latihan-course" class="btn btn-primary btn-sm catalog-search-btn">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <span>Cari</span>
+            </button>
+          </form>
           <div id="course-grid" class="selection-grid"></div>
         </div>
 

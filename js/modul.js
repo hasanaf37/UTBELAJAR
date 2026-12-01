@@ -185,16 +185,25 @@
   let activeBlobUrl = null;
   let currentComicZoom = 1.0;
 
+  function sortByNameAZ(list) {
+    return [...list].sort((a, b) => {
+      const nameDiff = (a?.name || "").localeCompare(b?.name || "", "id", { sensitivity: "base", numeric: true });
+      if (nameDiff !== 0) return nameDiff;
+      return (a?.code || "").localeCompare(b?.code || "", "id", { sensitivity: "base", numeric: true });
+    });
+  }
+
   function getProdis() {
     try {
       const raw = localStorage.getItem("utb_catalog_prodis");
       if (raw !== null) {
         const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) return parsed;
+        if (Array.isArray(parsed)) return sortByNameAZ(parsed);
       }
     } catch (_) {}
-    localStorage.setItem("utb_catalog_prodis", JSON.stringify(DEFAULT_PRODIS));
-    return [...DEFAULT_PRODIS];
+    const sorted = sortByNameAZ(DEFAULT_PRODIS);
+    localStorage.setItem("utb_catalog_prodis", JSON.stringify(sorted));
+    return sorted;
   }
 
   function getCourses() {
@@ -202,11 +211,12 @@
       const raw = localStorage.getItem("utb_catalog_courses");
       if (raw !== null) {
         const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) return parsed;
+        if (Array.isArray(parsed)) return sortByNameAZ(parsed);
       }
     } catch (_) {}
-    localStorage.setItem("utb_catalog_courses", JSON.stringify(DEFAULT_COURSES));
-    return [...DEFAULT_COURSES];
+    const sorted = sortByNameAZ(DEFAULT_COURSES);
+    localStorage.setItem("utb_catalog_courses", JSON.stringify(sorted));
+    return sorted;
   }
 
   function getModuls() {
@@ -408,6 +418,36 @@
     }
   }
 
+  function bindModulSearch(formId, inputId, clearBtnId, onSearch) {
+    const form = document.getElementById(formId);
+    const input = document.getElementById(inputId);
+    const clearBtn = document.getElementById(clearBtnId);
+    if (!input || input.dataset.searchBound === "1") return;
+    input.dataset.searchBound = "1";
+
+    const syncClear = () => {
+      if (clearBtn) clearBtn.style.display = input.value.trim() ? "inline-flex" : "none";
+    };
+
+    input.addEventListener("input", () => {
+      syncClear();
+      onSearch(input.value);
+    });
+
+    form?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      syncClear();
+      onSearch(input.value);
+    });
+
+    clearBtn?.addEventListener("click", () => {
+      input.value = "";
+      syncClear();
+      onSearch("");
+      input.focus();
+    });
+  }
+
   // TAHAP 1: PILIH PROGRAM STUDI
   function renderProdiStep() {
     const grid = document.getElementById("modul-prodi-grid");
@@ -415,42 +455,69 @@
     const prodis = getProdis();
     const courses = getCourses();
 
-    grid.innerHTML = prodis
-      .map((p) => {
-        const cCount = courses.filter((c) => c.study_program_id === p.id).length;
-        return `
-          <div class="selection-card" data-prodi-id="${p.id}">
-            <div>
-              <div class="selection-card-header">
-                <div class="selection-icon">
-                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
-                </div>
-                <span class="badge badge-primary">${window.escapeHtml(p.code)}</span>
-              </div>
-              <h3 class="selection-title">${window.escapeHtml(p.name)}</h3>
-              <p class="selection-desc">${window.escapeHtml(p.description || "Program studi digital.")}</p>
-            </div>
-            <div class="selection-meta">
-              <span>${cCount} Mata Kuliah Tersedia</span>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
-            </div>
+    const drawProdiCards = (queryText = "") => {
+      const q = (queryText || "").trim().toLowerCase();
+      const filtered = q
+        ? prodis.filter((p) =>
+            (p.name || "").toLowerCase().includes(q) ||
+            (p.code || "").toLowerCase().includes(q) ||
+            (p.description || "").toLowerCase().includes(q)
+          )
+        : prodis;
+
+      if (filtered.length === 0) {
+        grid.innerHTML = `
+          <div class="card" style="grid-column: 1 / -1; text-align: center; padding: 2.5rem;">
+            <p style="color: var(--text-secondary);">Tidak ada program studi yang cocok dengan pencarian "<strong>${window.escapeHtml(queryText)}</strong>".</p>
           </div>
         `;
-      })
-      .join("");
+        return;
+      }
 
-    grid.querySelectorAll(".selection-card").forEach((card) => {
-      card.addEventListener("click", () => {
-        const found = prodis.find((p) => p.id === card.dataset.prodiId);
-        if (found) {
-          selectedProdi = found;
-          renderCourseStep(found, true);
-        }
+      grid.innerHTML = filtered
+        .map((p) => {
+          const cCount = courses.filter((c) => c.study_program_id === p.id).length;
+          return `
+            <div class="selection-card" data-prodi-id="${p.id}">
+              <div>
+                <div class="selection-card-header">
+                  <div class="selection-icon">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+                  </div>
+                  <span class="badge badge-primary">${window.escapeHtml(p.code)}</span>
+                </div>
+                <h3 class="selection-title">${window.escapeHtml(p.name)}</h3>
+                <p class="selection-desc">${window.escapeHtml(p.description || "Program studi digital.")}</p>
+              </div>
+              <div class="selection-meta">
+                <span>${cCount} Mata Kuliah Tersedia</span>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+
+      grid.querySelectorAll(".selection-card").forEach((card) => {
+        card.addEventListener("click", () => {
+          const found = prodis.find((p) => p.id === card.dataset.prodiId);
+          if (found) {
+            selectedProdi = found;
+            renderCourseStep(found, true);
+          }
+        });
       });
+    };
+
+    const searchInput = document.getElementById("search-modul-prodi");
+    bindModulSearch("form-search-modul-prodi", "search-modul-prodi", "btn-clear-modul-prodi", () => {
+      renderProdiStep();
     });
+    drawProdiCards(searchInput ? searchInput.value : "");
   }
 
   // TAHAP 2: PILIH MATA KULIAH
+  let activeCourseListForFilter = [];
   async function renderCourseStep(prodi, shouldScrollToTop = true) {
     setStep(2, shouldScrollToTop);
     const heading = document.getElementById("modul-course-heading");
@@ -464,6 +531,13 @@
     const grid = document.getElementById("modul-course-grid");
     if (!grid) return;
 
+    const searchInput = document.getElementById("search-modul-course");
+    const clearBtn = document.getElementById("btn-clear-modul-course");
+    if (shouldScrollToTop && searchInput) {
+      searchInput.value = "";
+      if (clearBtn) clearBtn.style.display = "none";
+    }
+
     // Ambil data mata kuliah & modul terupdate dari Supabase
     try {
       await Promise.all([
@@ -473,51 +547,77 @@
     } catch (_) {}
 
     const allCourses = getCourses();
-    const courses = allCourses.filter((c) => c.study_program_id === prodi.id);
+    activeCourseListForFilter = allCourses.filter((c) => c.study_program_id === prodi.id);
     const moduls = getModuls();
 
-    if (courses.length === 0) {
-      grid.innerHTML = `
-        <div class="card" style="grid-column: 1 / -1; text-align: center; padding: 3rem;">
-          <p style="color: var(--text-secondary); margin-bottom: 1rem;">Belum ada mata kuliah yang terdaftar untuk program studi ini.</p>
-        </div>
-      `;
-      return;
-    }
-
-    grid.innerHTML = courses
-      .map((c) => {
-        const mCount = moduls.filter((m) => m.course_id === c.id).length;
-        return `
-          <div class="selection-card" data-course-id="${c.id}">
-            <div>
-              <div class="selection-card-header">
-                <div class="selection-icon">
-                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
-                </div>
-                <span class="badge badge-primary">${window.escapeHtml(c.code)}</span>
-              </div>
-              <h3 class="selection-title">${window.escapeHtml(c.name)}</h3>
-              <p class="selection-desc">${window.escapeHtml(c.description || "Mata kuliah program sarjana.")}</p>
-            </div>
-            <div class="selection-meta">
-              <span>${mCount > 0 ? `${mCount} Modul Scan PDF Siap Baca` : "Tersedia Modul"}</span>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
-            </div>
+    const drawCourseCards = (queryText = "") => {
+      const courses = activeCourseListForFilter;
+      if (courses.length === 0) {
+        grid.innerHTML = `
+          <div class="card" style="grid-column: 1 / -1; text-align: center; padding: 3rem;">
+            <p style="color: var(--text-secondary); margin-bottom: 1rem;">Belum ada mata kuliah yang terdaftar untuk program studi ini.</p>
           </div>
         `;
-      })
-      .join("");
+        return;
+      }
 
-    grid.querySelectorAll(".selection-card").forEach((card) => {
-      card.addEventListener("click", () => {
-        const found = courses.find((c) => c.id === card.dataset.courseId);
-        if (found) {
-          selectedCourse = found;
-          openCourseReader(found, null, true);
-        }
+      const q = (queryText || "").trim().toLowerCase();
+      const filtered = q
+        ? courses.filter((c) =>
+            (c.name || "").toLowerCase().includes(q) ||
+            (c.code || "").toLowerCase().includes(q) ||
+            (c.description || "").toLowerCase().includes(q)
+          )
+        : courses;
+
+      if (filtered.length === 0) {
+        grid.innerHTML = `
+          <div class="card" style="grid-column: 1 / -1; text-align: center; padding: 2.5rem;">
+            <p style="color: var(--text-secondary);">Tidak ada mata kuliah yang cocok dengan pencarian "<strong>${window.escapeHtml(queryText)}</strong>".</p>
+          </div>
+        `;
+        return;
+      }
+
+      grid.innerHTML = filtered
+        .map((c) => {
+          const mCount = moduls.filter((m) => m.course_id === c.id).length;
+          return `
+            <div class="selection-card" data-course-id="${c.id}">
+              <div>
+                <div class="selection-card-header">
+                  <div class="selection-icon">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+                  </div>
+                  <span class="badge badge-primary">${window.escapeHtml(c.code)}</span>
+                </div>
+                <h3 class="selection-title">${window.escapeHtml(c.name)}</h3>
+                <p class="selection-desc">${window.escapeHtml(c.description || "Mata kuliah program sarjana.")}</p>
+              </div>
+              <div class="selection-meta">
+                <span>${mCount > 0 ? `${mCount} Modul Scan PDF Siap Baca` : "Tersedia Modul"}</span>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+
+      grid.querySelectorAll(".selection-card").forEach((card) => {
+        card.addEventListener("click", () => {
+          const found = courses.find((c) => c.id === card.dataset.courseId);
+          if (found) {
+            selectedCourse = found;
+            openCourseReader(found, null, true);
+          }
+        });
       });
+    };
+
+    bindModulSearch("form-search-modul-course", "search-modul-course", "btn-clear-modul-course", (val) => {
+      drawCourseCards(val);
     });
+    drawCourseCards(searchInput ? searchInput.value : "");
   }
 
   // TAHAP 3: BUKA PEMBACA WEB KOMIK SOAL MODUL

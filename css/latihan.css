@@ -197,6 +197,76 @@
   margin: 0 0.1rem;
 }
 
+/* Bar Pencarian Program Studi & Mata Kuliah */
+.catalog-search-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 1.35rem;
+  max-width: 540px;
+}
+
+.catalog-search-input-wrap {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: center;
+}
+
+.catalog-search-icon {
+  position: absolute;
+  left: 0.9rem;
+  color: var(--text-muted, #94A3B8);
+  pointer-events: none;
+  display: inline-flex;
+}
+
+.catalog-search-input {
+  width: 100%;
+  padding: 0.68rem 2.3rem 0.68rem 2.55rem;
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-md, 10px);
+  background: var(--surface, #FFFFFF);
+  color: var(--text-primary);
+  font-size: 0.92rem;
+  font-family: inherit;
+  box-shadow: 0 3px 10px rgba(23, 37, 84, 0.04);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.catalog-search-input:focus {
+  outline: none;
+  border-color: var(--primary-blue);
+  box-shadow: 0 0 0 3px rgba(65, 105, 245, 0.14);
+}
+
+.catalog-search-clear {
+  position: absolute;
+  right: 0.55rem;
+  background: transparent;
+  border: none;
+  color: var(--text-muted, #94A3B8);
+  cursor: pointer;
+  padding: 0.25rem;
+  border-radius: 50%;
+  display: none;
+  align-items: center;
+  justify-content: center;
+}
+
+.catalog-search-clear:hover {
+  color: var(--primary-navy);
+  background: var(--border-light, #F1F5F9);
+}
+
+.catalog-search-btn {
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.68rem 1.05rem;
+}
+
 /* Grid Program Studi & Mata Kuliah */
 .selection-grid {
   display: grid;
@@ -699,6 +769,10 @@
     width: 22px;
     height: 22px;
     font-size: 0.7rem;
+  }
+
+  .catalog-search-bar {
+    max-width: 100%;
   }
 
   .selection-grid {

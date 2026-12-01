@@ -368,12 +368,12 @@
     }
   };
 
-  // Default master daftar program studi
+  // Default master daftar program studi (urut A-Z)
   window.DEFAULT_PRODI_LIST = [
-    { id: "b1111111-1111-1111-1111-111111111111", code: "SI", name: "Sistem Informasi (SI)" },
-    { id: "b2222222-2222-2222-2222-222222222222", code: "MNJ", name: "Manajemen (MNJ)" },
-    { id: "b3333333-3333-3333-3333-333333333333", code: "ILKOM", name: "Ilmu Komunikasi (ILKOM)" },
     { id: "b4444444-4444-4444-4444-444444444444", code: "AKT", name: "Akuntansi (AKT)" },
+    { id: "b3333333-3333-3333-3333-333333333333", code: "ILKOM", name: "Ilmu Komunikasi (ILKOM)" },
+    { id: "b2222222-2222-2222-2222-222222222222", code: "MNJ", name: "Manajemen (MNJ)" },
+    { id: "b1111111-1111-1111-1111-111111111111", code: "SI", name: "Sistem Informasi (SI)" },
   ];
 
   // Helper mengambil daftar program studi dari Supabase dengan fallback
@@ -717,7 +717,9 @@
           .order("name", { ascending: true });
 
         if (!error && Array.isArray(data)) {
-          const cleanData = data.filter((p) => !isSystemProdiRow(p));
+          const cleanData = data
+            .filter((p) => !isSystemProdiRow(p))
+            .sort((a, b) => (a.name || "").localeCompare(b.name || "", "id", { sensitivity: "base", numeric: true }));
           localStorage.setItem("utb_catalog_prodis", JSON.stringify(cleanData));
           return cleanData;
         }
@@ -879,11 +881,12 @@
         const { data: tableCourses, error: tableErr } = await window.supabaseClient
           .from("courses")
           .select("id, study_program_id, code, name, description, created_at")
-          .order("code", { ascending: true });
+          .order("name", { ascending: true });
 
         if (!tableErr && Array.isArray(tableCourses)) {
-          // Jika tabel courses ada dan sudah memiliki isi, jadikan sumber utama langsung
+          // Jika tabel courses ada dan sudah memiliki isi, jadikan sumber utama langsung (urut A-Z)
           if (tableCourses.length > 0) {
+            tableCourses.sort((a, b) => (a.name || "").localeCompare(b.name || "", "id", { sensitivity: "base", numeric: true }));
             await dbWriteSysStore(SYS_MK_ID, SYS_MK_CODE, tableCourses);
             localStorage.setItem("utb_catalog_courses", JSON.stringify(tableCourses));
             return tableCourses;
