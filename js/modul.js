@@ -991,6 +991,30 @@
   // PROGRESS BAR SCROLL PEMBACA KOMIK (HORIZONTAL DI BAWAH DARI KIRI KE KANAN)
   // ============================================================================
   let badgeHideTimer = null;
+  let lastComicScrollY = 0;
+
+  function updateFloatingScrollDirection(scrollY, viewH, docScrollH) {
+    const floatBtn = document.getElementById("btn-comic-float-scroll");
+    if (!floatBtn) return;
+
+    let dir = floatBtn.dataset.dir || "down";
+    if (scrollY <= 12) {
+      dir = "down";
+    } else if (viewH + scrollY >= docScrollH - 20) {
+      dir = "up";
+    } else if (scrollY - lastComicScrollY > 4) {
+      dir = "down";
+    } else if (lastComicScrollY - scrollY > 4) {
+      dir = "up";
+    }
+    lastComicScrollY = scrollY;
+
+    floatBtn.dataset.dir = dir;
+    floatBtn.classList.toggle("is-up", dir === "up");
+    const label = dir === "up" ? "Ke Halaman Paling Atas" : "Ke Halaman Paling Bawah";
+    floatBtn.title = label;
+    floatBtn.setAttribute("aria-label", label);
+  }
 
   function updateComicScrollProgress() {
     const fillEl = document.getElementById("comic-progress-fill");
@@ -1012,6 +1036,8 @@
     const viewH = window.innerHeight || document.documentElement.clientHeight;
     const docScrollH = document.documentElement.scrollHeight || document.body.scrollHeight;
     const scrollY = window.scrollY || window.pageYOffset || document.documentElement.scrollTop;
+
+    updateFloatingScrollDirection(scrollY, viewH, docScrollH);
 
     // Deteksi mentok ke bawah (ujung akhir modul atau sudah mencapai footer)
     const isAtPageBottom = (viewH + scrollY) >= (docScrollH - 20);
@@ -1239,17 +1265,18 @@
       window.location.href = "soal-modul.html";
     });
 
-    // Tombol Navigasi Mengambang Transparan (Atas & Bawah) di Kanan Bawah
-    document.getElementById("btn-comic-float-top")?.addEventListener("click", () => {
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    });
-
-    document.getElementById("btn-comic-float-bottom")?.addEventListener("click", () => {
-      const bottomY = Math.max(
-        document.documentElement.scrollHeight,
-        document.body.scrollHeight
-      );
-      window.scrollTo({ top: bottomY, behavior: "smooth" });
+    // Tombol Navigasi Mengambang Transparan (Satu Tombol Otomatis Atas/Bawah Sesuai Arah Scroll)
+    document.getElementById("btn-comic-float-scroll")?.addEventListener("click", (e) => {
+      const btn = e.currentTarget;
+      if (btn.dataset.dir === "up") {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      } else {
+        const bottomY = Math.max(
+          document.documentElement.scrollHeight,
+          document.body.scrollHeight
+        );
+        window.scrollTo({ top: bottomY, behavior: "smooth" });
+      }
     });
 
     // Tombol Unduh PDF
