@@ -988,7 +988,7 @@
   }
 
   // ============================================================================
-  // PROGRESS BAR SCROLL PEMBACA KOMIK (VERTIKAL DI KANAN KE BAWAH)
+  // PROGRESS BAR SCROLL PEMBACA KOMIK (HORIZONTAL DI BAWAH DARI KIRI KE KANAN)
   // ============================================================================
   let badgeHideTimer = null;
 
@@ -1034,10 +1034,10 @@
       pct = Math.min(100, Math.max(0, Math.round((scrolled / maxScrollable) * 100)));
     }
 
-    fillEl.style.height = `${pct}%`;
+    fillEl.style.width = `${pct}%`;
     if (badgeEl) {
       badgeEl.textContent = `${pct}%`;
-      badgeEl.style.top = `clamp(14px, calc(${pct}vh - 12px), calc(100vh - 34px))`;
+      badgeEl.style.left = `clamp(12px, calc(${pct}% - 18px), calc(100% - 52px))`;
 
       if (inView && pct > 0) {
         // Tampilkan saat ada gerakan scroll
