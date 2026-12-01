@@ -638,11 +638,11 @@
     await loadStudyPrograms();
     setupQuizControls();
 
-    // Auto-sinkronisasi ketika tab di HP / perangkat lain dibuka kembali
+    // Auto-sinkronisasi latar belakang tanpa mereset posisi scroll atau pencarian pengguna
     document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "visible") syncLatihanCatalogFromCloud(true);
+      if (document.visibilityState === "visible") syncLatihanCatalogFromCloud(false);
     });
-    window.addEventListener("focus", () => syncLatihanCatalogFromCloud(true));
+    window.addEventListener("focus", () => syncLatihanCatalogFromCloud(false));
   });
 
   function initAdminLatihanManager() {
@@ -1117,9 +1117,13 @@
     const mobileTitle = document.getElementById("mobile-stepper-title");
     if (mobileTitle) mobileTitle.textContent = stepLabels[step - 1] || "";
 
-    // Smooth scroll active item into view on mobile
-    const currentActiveItem = document.querySelector(`.latihan-stepper .step-item[data-step="${step}"]`);
-    currentActiveItem?.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+    // Smooth scroll horizontal stepper di mobile tanpa menggeser scroll vertikal halaman
+    const stepperContainer = document.querySelector(".latihan-stepper");
+    const currentActiveItem = stepperContainer?.querySelector(`.step-item[data-step="${step}"]`);
+    if (stepperContainer && currentActiveItem) {
+      const offset = currentActiveItem.offsetLeft - stepperContainer.clientWidth / 2 + currentActiveItem.clientWidth / 2;
+      stepperContainer.scrollTo({ left: Math.max(0, offset), behavior: "smooth" });
+    }
 
     document.getElementById("step-prodi-container")?.style.setProperty("display", step === 1 ? "block" : "none");
     document.getElementById("step-course-container")?.style.setProperty("display", step === 2 ? "block" : "none");
