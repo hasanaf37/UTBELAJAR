@@ -1234,9 +1234,22 @@
       applyComicZoom(1.0);
     });
 
-    // Tombol Scroll ke Atas
-    document.getElementById("btn-comic-scroll-top")?.addEventListener("click", () => {
-      document.getElementById("step-modul-reader")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    // Tombol Pilih Modul Lain di akhir halaman baca
+    document.getElementById("btn-comic-choose-other")?.addEventListener("click", () => {
+      window.location.href = "soal-modul.html";
+    });
+
+    // Tombol Navigasi Mengambang Transparan (Atas & Bawah) di Kanan Bawah
+    document.getElementById("btn-comic-float-top")?.addEventListener("click", () => {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+
+    document.getElementById("btn-comic-float-bottom")?.addEventListener("click", () => {
+      const bottomY = Math.max(
+        document.documentElement.scrollHeight,
+        document.body.scrollHeight
+      );
+      window.scrollTo({ top: bottomY, behavior: "smooth" });
     });
 
     // Tombol Unduh PDF
