@@ -14,5 +14,8 @@
     "quiz"
   ],
   "author": "UTBelajar",
-  "license": "MIT"
+  "license": "MIT",
+  "dependencies": {
+    "docx": "^9.15.1"
+  }
 }
